@@ -18,7 +18,7 @@ export default function HireForm({ idPrefix, namePh, msgPh, msgLabel, btn, feedb
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = (e) => {
-    e.preventDefault();
+    e.preventDefault() ;
     setSent(true);
     setForm({ name: "", email: "", message: "" });
     setTimeout(() => {
