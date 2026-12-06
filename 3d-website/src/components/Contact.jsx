@@ -1,5 +1,5 @@
+import { useState } from "react";
 import { SVG } from "./Icons";
-import HireForm from "./HireForm";
 
 const css = `
 #contact, #contact * { box-sizing: border-box; }
@@ -8,7 +8,9 @@ const css = `
   background: #000;
   padding: clamp(2.5rem, 6vw, 6rem) clamp(.75rem, 3vw, 3rem);
   color: #171717;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   line-height: 1.55;
 }
 
@@ -51,7 +53,10 @@ const css = `
   color: #000;
 }
 
-#contact .contact-list { display: grid; gap: .55rem; }
+#contact .contact-list {
+  display: grid;
+  gap: .55rem;
+}
 
 #contact .contact-item {
   display: flex;
@@ -126,15 +131,9 @@ const css = `
 }
 
 #contact .contact-form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: .9rem;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
 }
 
 #contact .contact-form label {
@@ -144,7 +143,7 @@ const css = `
   font-weight: 650;
 }
 
-#contact .contact-form :is(input:not([type="hidden"]), textarea, select) {
+#contact .contact-form :is(input, textarea) {
   width: 100%;
   min-width: 0;
   padding: .65rem .75rem;
@@ -174,6 +173,19 @@ const css = `
 
 #contact .contact-form button[type="submit"]:hover { background: #343434; }
 
+#contact .contact-form button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+#contact .contact-feedback {
+  margin: 0;
+  font-size: .9rem;
+}
+
+#contact .contact-feedback.success { color: #176438; }
+#contact .contact-feedback.error { color: #a12626; }
+
 #contact :focus-visible {
   outline: 2px solid #000;
   outline-offset: 3px;
@@ -185,6 +197,59 @@ const css = `
 `;
 
 export default function Contact() {
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (sending) return;
+
+    const form = event.currentTarget;
+    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY?.trim();
+
+    if (!accessKey || accessKey === "PASTE_YOUR_ACCESS_KEY_HERE") {
+      setFeedback({
+        type: "error",
+        message: "The contact form is unavailable. Please use the email link.",
+      });
+      return;
+    }
+
+    const formData = new FormData(form);
+    formData.set("access_key", accessKey);
+    formData.set("subject", "New message from Srikanth's portfolio");
+
+    setSending(true);
+    setFeedback(null);
+
+    try {
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error("Web3Forms did not accept the submission.");
+      }
+
+      form.reset();
+      setFeedback({
+        type: "success",
+        message: "Message sent. Thank you for reaching out!",
+      });
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "Your message could not be sent. Please try again or use the email link.",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section id="contact" className="section-block" aria-labelledby="contact-title">
       <style>{css}</style>
@@ -268,16 +333,55 @@ export default function Contact() {
 
           <div className="contact-form-panel">
             <h3>Send a message</h3>
-            <HireForm
-              className="contact-form"
-              idPrefix="contact"
-              namePh="e.g., srikanth"
-              msgLabel="Project or Role Details"
-              msgPh="Tell me about your website, mobile app, or engineering opportunity..."
-              btn="Send Message"
-              delay={5000}
-              feedback="Message received! Thank you for reaching out — Srikanth will respond shortly."
-            />
+
+            <form className="contact-form" onSubmit={handleSubmit}>
+              <div>
+                <label htmlFor="contact-name">Name</label>
+                <input
+                  id="contact-name"
+                  name="name"
+                  autoComplete="name"
+                  placeholder="e.g., Srikanth"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contact-email">Email</label>
+                <input
+                  id="contact-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contact-message">Project or Role Details</label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  placeholder="Tell me about your website, mobile app, or engineering opportunity..."
+                  rows={5}
+                  required
+                />
+              </div>
+
+              <button type="submit" disabled={sending}>
+                {sending ? "Sending..." : "Send Message"}
+              </button>
+
+              {feedback && (
+                <p
+                  className={`contact-feedback ${feedback.type}`}
+                  role={feedback.type === "error" ? "alert" : "status"}
+                >
+                  {feedback.message}
+                </p>
+              )}
+            </form>
           </div>
         </div>
       </div>
